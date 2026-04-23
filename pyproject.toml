@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mcp-sf-express"
-version = "0.1.0"
-description = "MCP server for SF Express Open Platform — OAuth2 token access via Model Context Protocol"
+version = "0.2.0"
+description = "MCP server for SF Express Open Platform — OAuth2 and std/service APIs via Model Context Protocol"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"

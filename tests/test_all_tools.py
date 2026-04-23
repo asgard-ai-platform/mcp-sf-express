@@ -18,7 +18,14 @@ def main():
     print(f"Registered tools ({len(names)}):")
     for n in names:
         print(f"  - {n}")
-    assert "sf_request_access_token" in names, "expected OAuth tool registered"
+    expected = {
+        "sf_request_access_token",
+        "sf_call_std_service",
+        "sf_create_order",
+        "sf_query_order",
+    }
+    missing = expected - set(names)
+    assert not missing, f"missing tools: {missing}"
 
 
 if __name__ == "__main__":

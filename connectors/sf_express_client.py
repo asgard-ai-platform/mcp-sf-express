@@ -1,4 +1,4 @@
-"""HTTP client for SF Express Open Platform (OAuth2 and related calls)."""
+"""HTTP client for SF Express Open Platform (OAuth2 and std/service calls)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Any
 
 import requests
 
-from config.settings import SFEnv, get_sf_env, http_timeout_seconds, oauth_token_url
+from config.settings import SFEnv, get_sf_env, http_timeout_seconds, oauth_token_url, std_service_url
 
 OAUTH_CONTENT_TYPE = "application/x-www-form-urlencoded;charset=UTF-8"
 
@@ -63,3 +63,33 @@ def normalize_oauth_result(body: dict[str, Any]) -> dict[str, Any]:
             "expires_in": body.get("expiresIn"),
         },
     }
+
+
+def call_std_service(
+    form: dict[str, str],
+    *,
+    env: SFEnv | None = None,
+    timeout: float | None = None,
+) -> dict[str, Any]:
+    """POST form-encoded body to SF ``/std/service`` gateway.
+
+    ``form`` must include ``partnerID``, ``requestID``, ``serviceCode``, ``timestamp``,
+    ``msgData``, and either ``accessToken`` or ``msgDigest``.
+    """
+    e = env or get_sf_env()
+    url = std_service_url(e)
+    t = timeout if timeout is not None else http_timeout_seconds()
+    response = requests.post(
+        url,
+        data=form,
+        headers={"Content-Type": OAUTH_CONTENT_TYPE},
+        timeout=t,
+    )
+    text = response.text.strip()
+    try:
+        body: dict[str, Any] = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"SF std/service response is not JSON (HTTP {response.status_code}): {text[:500]}"
+        ) from exc
+    return body

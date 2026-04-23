@@ -9,6 +9,7 @@ import pytest
 
 from config import settings
 from connectors.sf_express_client import (
+    call_std_service,
     normalize_oauth_result,
     request_oauth_access_token,
 )
@@ -85,3 +86,47 @@ def test_request_oauth_non_json_raises(mock_post):
 
     with pytest.raises(ValueError, match="not JSON"):
         request_oauth_access_token("p", "s")
+
+
+@patch("connectors.sf_express_client.requests.post")
+def test_call_std_service_parses_json(mock_post):
+    mock_resp = MagicMock()
+    mock_resp.text = '{"apiResultCode":"A1000"}'
+    mock_post.return_value = mock_resp
+
+    body = call_std_service(
+        {
+            "partnerID": "p",
+            "requestID": "r",
+            "serviceCode": "S",
+            "timestamp": "1",
+            "msgData": "{}",
+            "accessToken": "t",
+        },
+        env="sandbox",
+    )
+    assert body["apiResultCode"] == "A1000"
+    kw = mock_post.call_args.kwargs
+    assert kw["data"]["serviceCode"] == "S"
+    posted_url = mock_post.call_args[0][0]
+    assert "sfapi-sbox" in posted_url
+
+
+@patch("connectors.sf_express_client.requests.post")
+def test_call_std_service_non_json_raises(mock_post):
+    mock_resp = MagicMock()
+    mock_resp.status_code = 500
+    mock_resp.text = "not json"
+    mock_post.return_value = mock_resp
+
+    with pytest.raises(ValueError, match="std/service"):
+        call_std_service(
+            {
+                "partnerID": "p",
+                "requestID": "r",
+                "serviceCode": "S",
+                "timestamp": "1",
+                "msgData": "{}",
+                "msgDigest": "d",
+            }
+        )
