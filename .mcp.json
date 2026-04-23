@@ -1,12 +1,15 @@
 {
   "mcpServers": {
-    "{service}": {
+    "sf-express": {
       "command": "uv",
-      "args": ["run", "mcp-service"],
+      "args": ["run", "mcp-sf-express"],
       "cwd": "${PWD}",
       "env": {
         "PYTHONPATH": "${PWD}",
-        "SERVICE_API_TOKEN": "${SERVICE_API_TOKEN}"
+        "SF_ENV": "${SF_ENV}",
+        "SF_PARTNER_ID": "${SF_PARTNER_ID}",
+        "SF_SECRET": "${SF_SECRET}",
+        "SF_HTTP_TIMEOUT_SECONDS": "${SF_HTTP_TIMEOUT_SECONDS}"
       }
     }
   }

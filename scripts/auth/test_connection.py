@@ -1,101 +1,59 @@
 #!/usr/bin/env python3
-"""Test API connection and validate credentials.
+"""Verify connectivity to SF Express sandbox OAuth2 by posting real HTTP and printing JSON.
 
-Verifies that environment variables are set and the API is reachable.
+Uses SF_PARTNER_ID / SF_SECRET from the environment when set; otherwise sends placeholder
+values so the sandbox still returns a structured JSON error (e.g. apiResultCode A1011).
 
 Usage:
-    python scripts/auth/test_connection.py
+    uv run --env-file .env python scripts/auth/test_connection.py
 """
 
-import sys
+from __future__ import annotations
+
+import json
 import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from config.settings import get_headers, get_url, BASE_URL
+from config.settings import get_sf_env, oauth_token_url
+from connectors.sf_express_client import request_oauth_access_token
 
 
-def check_env_vars():
-    """Check that required environment variables are set."""
-    print("Checking environment variables...")
+def main() -> None:
+    print("=" * 60)
+    print("SF Express Open Platform — OAuth2 connection check")
+    print("=" * 60)
 
-    # TODO: Update with your required env vars
-    required_vars = [
-        "SERVICE_API_TOKEN",
-    ]
+    env = get_sf_env()
+    url = oauth_token_url(env)
+    print(f"Environment: {env}")
+    print(f"Token URL:   {url}")
 
-    missing = [var for var in required_vars if not os.environ.get(var)]
+    partner_id = os.environ.get("SF_PARTNER_ID") or "placeholder_partner"
+    secret = os.environ.get("SF_SECRET") or "placeholder_secret"
 
-    if missing:
-        print(f"  FAIL: Missing environment variables:")
-        for var in missing:
-            print(f"    - {var}")
-        return False
-
-    print("  OK: All required environment variables are set.")
-    return True
-
-
-def check_connection():
-    """Test API connectivity with a simple request."""
-    import requests
-
-    print(f"\nTesting connection to {BASE_URL}...")
-
-    try:
-        headers = get_headers()
-        # TODO: Replace with a lightweight endpoint for your service
-        url = get_url("list_items")
-        response = requests.get(
-            url,
-            headers=headers,
-            params={"per_page": 1},
-            timeout=15,
+    if not os.environ.get("SF_PARTNER_ID") or not os.environ.get("SF_SECRET"):
+        print(
+            "\nNote: SF_PARTNER_ID and/or SF_SECRET not set — using placeholders; "
+            "expect apiResultCode error JSON from sandbox.\n"
         )
 
-        print(f"  Status: {response.status_code}")
+    body = request_oauth_access_token(
+        partner_id,
+        secret,
+        grant_type="password",
+        env=env,
+    )
 
-        if response.status_code == 200:
-            print(f"  OK: Connection successful.")
-            return True
-        elif response.status_code == 401:
-            print(f"  FAIL: Authentication failed. Check your credentials.")
-            return False
-        elif response.status_code == 403:
-            print(f"  FAIL: Access forbidden. Check your permissions/scopes.")
-            return False
-        else:
-            print(f"  WARN: Unexpected status code {response.status_code}")
-            print(f"  Response: {response.text[:300]}")
-            return False
+    print("\nParsed JSON response:")
+    print(json.dumps(body, indent=2, ensure_ascii=False))
 
-    except requests.exceptions.ConnectionError:
-        print(f"  FAIL: Cannot connect to {BASE_URL}")
-        return False
-    except requests.exceptions.Timeout:
-        print(f"  FAIL: Connection timed out.")
-        return False
-    except Exception as e:
-        print(f"  FAIL: {e}")
-        return False
-
-
-def main():
-    print("=" * 50)
-    print("MCP Server — Connection Test")
-    print("=" * 50)
-
-    env_ok = check_env_vars()
-    if not env_ok:
-        print("\nFix the missing environment variables and try again.")
+    if "apiResultCode" not in body:
+        print("\nUnexpected response shape (missing apiResultCode).", file=sys.stderr)
         sys.exit(1)
 
-    conn_ok = check_connection()
-    if not conn_ok:
-        print("\nConnection test failed.")
-        sys.exit(1)
-
-    print("\nAll checks passed. Ready to use.")
+    print("\nOK: Received structured JSON from SF OAuth2 endpoint.")
 
 
 if __name__ == "__main__":

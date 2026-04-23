@@ -1,58 +1,71 @@
-# MCP Server Template
+# MCP Server — SF Express
 
 ## Overview
-This is a template for building MCP (Model Context Protocol) servers that expose AI-callable tools over stdio JSON-RPC 2.0. Part of the Asgard open-source ecosystem.
+
+MCP (Model Context Protocol) server exposing SF Express Open Platform tools over stdio (JSON-RPC 2.0). Primary integration: **OAuth2 access token** acquisition against sandbox or production (`grantType=password`, form-encoded).
+
+Part of the [Asgard AI Platform](https://github.com/asgard-ai-platform) ecosystem.
 
 ## Setup
-```bash
-# Initialize project (replaces {service} placeholders)
-uv run --no-project python scripts/init.py
 
+```bash
 uv sync
+cp .env.example .env
+# Set SF_PARTNER_ID and SF_SECRET in .env
 ```
 
 ## Run
+
 ```bash
-uv run python mcp_server.py
+uv run --env-file .env python mcp_server.py
+# or
+uv run --env-file .env mcp-sf-express
 ```
 
 ## Test
-```bash
-# Test connection
-uv run --env-file .env python scripts/auth/test_connection.py
 
-# Run all tool tests
-uv run --env-file .env python tests/test_all_tools.py
+```bash
+# Live sandbox OAuth2 POST + parsed JSON (works with placeholder creds)
+uv run python scripts/auth/test_connection.py
+
+# Unit tests (mocked HTTP)
+uv run pytest tests/ -q
+
+# Registered tools smoke list
+uv run python tests/test_all_tools.py
 ```
 
 ## Architecture
 
 ```
 stdio (JSON-RPC 2.0)
-  → mcp_server.py (entry point, side-effect imports trigger tool registration)
-    → app.py (MCPServer singleton)
-      → tools/*_tools.py (@mcp.tool() decorated functions)
-        → connectors/*_client.py (data source connectors)
-          → auth/*.py (authentication)
-            → config/settings.py (endpoints, URL builder)
+  → mcp_server.py (imports tools to register handlers)
+    → app.py (FastMCP singleton: mcp-sf-express)
+      → tools/sf_express_tools.py (@mcp.tool)
+        → connectors/sf_express_client.py (requests, form POST)
+          → config/settings.py (SF_ENV, URLs, timeouts)
 ```
 
-### Key Patterns
-- **Singleton**: `app.py` creates the `MCPServer` instance, imported everywhere
-- **Decorator registration**: `@mcp.tool()` with Pydantic `Field()` for typed parameters
-- **Side-effect imports**: `mcp_server.py` imports tool modules to trigger registration
-- **Pluggable connectors**: `connectors/` — REST, RSS, Scraper, MQTT, GraphQL
-- **Pluggable auth**: `auth/` — Bearer, API Key, OAuth 2.0, None
+### Environment variables
 
-### Adding a New Tool
-1. Choose the appropriate tool module in `tools/` (or create a new one)
-2. Import your connector: `from connectors.rest_client import api_get`
-3. Write the tool function with `@mcp.tool()` decorator
-4. Add the module import in `mcp_server.py` (if new module)
-5. Add a test in `tests/test_all_tools.py`
+| Variable | Purpose |
+|----------|---------|
+| `SF_ENV` | `sandbox` (default) or `prod` |
+| `SF_PARTNER_ID` | OAuth `partnerID` |
+| `SF_SECRET` | OAuth `secret` (check word) |
+| `SF_HTTP_TIMEOUT_SECONDS` | Request timeout (default 30) |
+| `SF_OAUTH_URL` | Optional override for token endpoint |
+| `SF_STD_SERVICE_URL` | Optional std/service base (for future use) |
 
-### Code Conventions
-- English for all code, docstrings, and tool descriptions
-- Use connector helpers — don't call `requests` directly in tools
-- All tools return `dict`
-- Use `Pydantic Field()` for parameter descriptions and defaults
+### Conventions
+
+- English for code, docstrings, and tool descriptions
+- Tools return `dict` (including raw SF JSON plus `_summary` from `normalize_oauth_result`)
+- Use `connectors/sf_express_client.py` — do not call `requests` directly from tools
+
+### Adding a tool
+
+1. Extend `connectors/sf_express_client.py` or add a focused helper
+2. Add `@mcp.tool()` in `tools/sf_express_tools.py` (or a new module under `tools/`)
+3. Import the new module from `mcp_server.py`
+4. Add unit tests under `tests/`

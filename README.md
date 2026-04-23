@@ -1,117 +1,74 @@
-# MCP Server Template
+# mcp-sf-express
 
-A reusable template for building [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) servers that expose AI-callable tools. Part of the [Asgard AI Platform](https://github.com/asgard-ai-platform) open-source ecosystem.
+MCP server for **SF Express Open Platform** with a minimal, verifiable integration: **OAuth2 access token** requests against the real sandbox or production token endpoint (`application/x-www-form-urlencoded`).
 
 [繁體中文](README.zh-TW.md)
 
 ## Features
 
-- **stdio JSON-RPC 2.0** — Standard MCP transport protocol
-- **`@mcp.tool()` decorator** — Pydantic-typed tool registration
-- **Pluggable connectors** — REST, RSS, Scraper, MQTT, GraphQL
-- **Pluggable auth** — Bearer token, API key, OAuth 2.0, No auth
-- **E2E testing** — Live API test runner
-- **Claude Code integration** — `.mcp.json` auto-discovery + `CLAUDE.md`
+- **stdio MCP** — FastMCP / JSON-RPC over stdio
+- **Real OAuth2** — `POST` to SF token URL with `partnerID`, `secret`, `grantType=password`
+- **Sandbox-first** — default `SF_ENV=sandbox` (`https://sfapi-sbox.sf-express.com/oauth2/accessToken`)
+- **Tests** — pytest unit tests with mocked HTTP; connection script hits the live sandbox
 
-## How to Use This Template
+## Requirements
 
-1. Click **"Use this template"** on GitHub (or fork this repo)
-2. Rename to `mcp-{your-service}` (e.g., `mcp-ecpay`)
-3. Run init script (see below)
-4. **Choose your connector** — keep the one you need in `connectors/`, delete the rest
-5. **Choose your auth** — keep the one you need in `auth/`, delete the rest
-6. **Configure** — update `config/settings.py` with your API endpoints
-7. **Build tools** — replace `tools/sample_tools.py` with your real tools
+- Python 3.10+
+- [uv](https://docs.astral.sh/uv/) recommended
 
-## Quick Start
+## Quick start
 
 ```bash
-# Initialize project (replaces {service} placeholders)
-uv run --no-project python scripts/init.py
-
-# Setup
+git clone https://github.com/asgard-ai-platform/mcp-sf-express.git
+cd mcp-sf-express
 uv sync
-
-# Configure credentials
 cp .env.example .env
-# Edit .env with your API credentials
+# Edit .env: SF_PARTNER_ID, SF_SECRET
 
-# Test connection
-uv run --env-file .env python scripts/auth/test_connection.py
+# Verify sandbox OAuth (structured JSON even on auth errors)
+uv run python scripts/auth/test_connection.py
 
 # Run server
 uv run --env-file .env python mcp_server.py
 ```
 
-## Project Structure
+## Environment variables
 
-```
-mcp-{service}/
-├── app.py                  # MCPServer singleton
-├── mcp_server.py           # Entry point (stdio transport)
-├── config/settings.py      # API endpoints, URL builder, auth delegation
-├── connectors/             # Data source connectors (pick one)
-│   ├── rest_client.py      #   HTTP REST with retry + pagination
-│   ├── rss_client.py       #   RSS/Atom feed parser
-│   ├── scraper_client.py   #   Web scraper with BeautifulSoup
-│   ├── mqtt_client.py      #   MQTT for IoT/industrial
-│   └── graphql_client.py   #   GraphQL with relay pagination
-├── auth/                   # Authentication modules (pick one)
-│   ├── bearer.py           #   Bearer token
-│   ├── api_key.py          #   API key (header or query param)
-│   ├── oauth2.py           #   OAuth 2.0 client credentials
-│   └── none.py             #   No auth (public APIs)
-├── tools/                  # Your MCP tools
-│   └── sample_tools.py     #   Example tools (replace these)
-├── tests/test_all_tools.py # E2E test runner
-└── scripts/auth/test_connection.py
-```
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `SF_PARTNER_ID` | For real tokens | Customer code (`partnerID`) |
+| `SF_SECRET` | For real tokens | Check word (`secret`) |
+| `SF_ENV` | No | `sandbox` (default) or `prod` |
+| `SF_HTTP_TIMEOUT_SECONDS` | No | HTTP timeout (default `30`) |
+| `SF_OAUTH_URL` | No | Override token URL |
+| `SF_STD_SERVICE_URL` | No | std/service base URL (reserved for future tools) |
 
-## Connectors
+Never commit secrets; use `.env` locally and CI secrets in automation.
 
-| Connector | Use Case | Extra Dependencies |
-|-----------|----------|-------------------|
-| `rest_client.py` | REST APIs (majority of services) | None (uses `requests`) |
-| `rss_client.py` | RSS/Atom feeds (news, blogs) | `feedparser` |
-| `scraper_client.py` | Web scraping (forums, public pages) | `beautifulsoup4` |
-| `mqtt_client.py` | IoT/Industrial (MQTT brokers) | `paho-mqtt` |
-| `graphql_client.py` | GraphQL APIs (Meta, etc.) | None (uses `requests`) |
+## MCP tools
 
-## Auth Modules
+### `sf_request_access_token`
 
-| Module | Pattern | Env Variables |
-|--------|---------|---------------|
-| `bearer.py` | `Authorization: Bearer <token>` | `SERVICE_API_TOKEN` |
-| `api_key.py` | Header or query param | `SERVICE_API_KEY` |
-| `oauth2.py` | Client credentials + auto-refresh | `SERVICE_CLIENT_ID`, `SERVICE_CLIENT_SECRET` |
-| `none.py` | No authentication | (none) |
+Requests an OAuth2 access token. Parameters default from `SF_PARTNER_ID` / `SF_SECRET` / `SF_ENV` when omitted.
 
-## Adding a Tool
+Returns SF JSON fields (`apiResultCode`, `accessToken`, `expiresIn`, `apiErrorMsg`, …) plus `_summary` (`success`, `has_access_token`, …).
 
-```python
-from app import mcp
-from pydantic import Field
-from connectors.rest_client import api_get
-
-@mcp.tool()
-def get_order(
-    order_id: str = Field(description="The order ID to look up"),
-) -> dict:
-    """Get details of a specific order."""
-    return api_get("order_detail", path_params={"order_id": order_id})
-```
-
-## Testing
+## Development
 
 ```bash
-uv run python scripts/auth/test_connection.py   # Validate credentials
-uv run python tests/test_all_tools.py           # Run all tool E2E tests
+uv sync --extra dev
+uv run pytest tests/ -q
+uv run python tests/test_all_tools.py
 ```
+
+## Claude / Cursor
+
+See `.mcp.json` for a sample `mcpServers` entry using `uv run mcp-sf-express`.
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT — see [LICENSE](LICENSE).
 
-## Part of the Asgard Ecosystem
+## Asgard ecosystem
 
-This template powers 63+ MCP servers connecting AI to real-world services across e-commerce, finance, government data, IoT, social media, and more. See the full [Asgard AI Platform](https://github.com/asgard-ai-platform).
+[Asgard AI Platform](https://github.com/asgard-ai-platform) — MCP servers connecting AI to real-world APIs.
