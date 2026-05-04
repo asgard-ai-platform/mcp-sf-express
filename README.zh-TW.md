@@ -1,97 +1,301 @@
-# mcp-sf-express
+# MCP 順豐開放平台
 
-**順豐開放平台（SF Express Open Platform）** 的 MCP 伺服器，提供 **OAuth2 存取權杖** 與 **`std/service`** 表單式業務閘道呼叫（沙箱或正式環境）。
+[![PyPI version](https://img.shields.io/pypi/v/mcp-sf-express)](https://pypi.org/project/mcp-sf-express/)
+[![Python](https://img.shields.io/pypi/pyversions/mcp-sf-express)](https://pypi.org/project/mcp-sf-express/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![MCP](https://img.shields.io/badge/MCP-compatible-blue)](https://modelcontextprotocol.io/)
+[![GitHub stars](https://img.shields.io/github/stars/asgard-ai-platform/mcp-sf-express)](https://github.com/asgard-ai-platform/mcp-sf-express/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/asgard-ai-platform/mcp-sf-express)](https://github.com/asgard-ai-platform/mcp-sf-express/issues)
+[![GitHub last commit](https://img.shields.io/github/last-commit/asgard-ai-platform/mcp-sf-express)](https://github.com/asgard-ai-platform/mcp-sf-express/commits/main)
+
+順豐開放平台（SF Express Open Platform）的 MCP 伺服器，透過 [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) 將 OAuth2 權杖申請與 `std/service` 業務閘道呼叫暴露為 AI 可呼叫的工具。
 
 [English](README.md)
 
-## 功能
+## 功能特色
 
-- **stdio MCP** — 透過 FastMCP / JSON-RPC 於標準輸入輸出運作
-- **OAuth2** — 以 `partnerID`、`secret`、`grantType=password` 向 Token URL 發送 `POST`
-- **std/service** — 通用閘道呼叫，以及下單、查單包裝工具
-- **預設沙箱** — `SF_ENV` 預設為 `sandbox`
-- **測試** — pytest 單元測試（Mock HTTP）；連線腳本會呼叫實際沙箱 **OAuth** 端點
+- **四個 MCP 工具** — OAuth2 權杖申請、通用 `std/service` 呼叫、建立訂單包裝工具、查詢訂單包裝工具
+- **stdio JSON-RPC 2.0** — 標準 MCP 傳輸協定
+- **`@mcp.tool()` 裝飾器** — Pydantic 型別化工具註冊
+- **預設沙箱** — 預設使用 `SF_ENV=sandbox`
+- **兩種 `std/service` 驗證模式** — OAuth `accessToken` 或簽名式 `msgDigest`
+- **離線單元測試 + 即時連線檢查** — 單元測試不打外網；連線腳本會呼叫真實 SF OAuth 端點
 
-## 需求
+## 可用工具
 
-- Python 3.10+
-- 建議使用 [uv](https://docs.astral.sh/uv/)
+| 工具 | 說明 |
+|---|---|
+| `sf_request_access_token` | 以 `partner_id`、`secret`、`grant_type=password` 向 SF 申請 OAuth2 access token。回傳 SF JSON 與 `_summary`。 |
+| `sf_call_std_service` | 通用 `std/service` POST。接受 `service_code`、`msg_data` 與驗證參數（`access_token`、`msg_digest` 或 `check_word`）。回傳解析後的 SF JSON、`_summary` 與 `_request` 中繼資料。 |
+| `sf_create_order` | `sf_call_std_service` 的建單包裝工具。`msg_data` 可傳 JSON 物件或 JSON 字串。預設 `service_code` 為 `FOP_RECE_TL_CREATE_ORDER`，可自行覆寫。 |
+| `sf_query_order` | `sf_call_std_service` 的查單包裝工具。`msg_data` 可傳 JSON 物件或 JSON 字串。預設 `service_code` 為 `EXP_RECE_SEARCH_ORDER_RESP`，可自行覆寫。 |
 
-## 快速開始
+## 環境需求
+
+- Python `3.10+`
+- [`uv`](https://github.com/astral-sh/uv)（建議）或 `pip`
+- 實際呼叫時需要 SF Open Platform 帳密（`SF_PARTNER_ID`、`SF_SECRET`）
+
+## 安裝
+
+### 方式 1 — `uvx`（不安裝，按需執行）
+
+```bash
+uvx mcp-sf-express
+```
+
+### 方式 2 — `pip` / `uv pip`
+
+```bash
+pip install mcp-sf-express
+# 或
+uv pip install mcp-sf-express
+```
+
+安裝後可直接使用 `mcp-sf-express` 指令。
+
+### 方式 3 — 由原始碼安裝
 
 ```bash
 git clone https://github.com/asgard-ai-platform/mcp-sf-express.git
 cd mcp-sf-express
 uv sync
 cp .env.example .env
-# 編輯 .env：SF_PARTNER_ID、SF_SECRET
-
-# 驗證沙箱 OAuth（即使憑證錯誤也會得到結構化 JSON）
-uv run python scripts/auth/test_connection.py
-
-# 啟動伺服器
-uv run --env-file .env python mcp_server.py
+uv run --env-file .env mcp-sf-express
 ```
 
-## 環境變數
+## 使用方式
 
-| 變數 | 是否必填 | 說明 |
-|------|----------|------|
-| `SF_PARTNER_ID` | 實際呼叫時需要 | 顧客編號（`partnerID`） |
-| `SF_SECRET` | OAuth / 簽名時需要 | 檢驗碼（`secret` / check word） |
-| `SF_ENV` | 否 | `sandbox`（預設）或 `prod` |
-| `SF_HTTP_TIMEOUT_SECONDS` | 否 | HTTP 逾時秒數（預設 `30`） |
-| `SF_OAUTH_URL` | 否 | 自訂 Token URL |
-| `SF_STD_SERVICE_URL` | 否 | 自訂 std/service URL |
+伺服器透過 stdio 走 MCP 協定，依你的 client 加入設定：
 
-請勿將憑證提交至版本庫；本地使用 `.env`，自動化流程請用 CI 秘密變數。
+### Claude Desktop
 
-## MCP 工具
+`~/Library/Application Support/Claude/claude_desktop_config.json`（macOS）
+或 `%APPDATA%\Claude\claude_desktop_config.json`（Windows）：
 
-### `sf_request_access_token`
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uvx",
+      "args": ["mcp-sf-express"],
+      "env": {
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word",
+        "SF_HTTP_TIMEOUT_SECONDS": "30"
+      }
+    }
+  }
+}
+```
 
-申請 OAuth2 存取權杖。未傳參數時預設採用 `SF_PARTNER_ID`、`SF_SECRET`、`SF_ENV`。
+### Claude Code
 
-回傳順豐 JSON 與 `_summary`。
+加入專案 `.mcp.json`：
 
-### `sf_call_std_service`
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uv",
+      "args": ["run", "mcp-sf-express"],
+      "cwd": "${PWD}",
+      "env": {
+        "PYTHONPATH": "${PWD}",
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word",
+        "SF_HTTP_TIMEOUT_SECONDS": "30"
+      }
+    }
+  }
+}
+```
 
-通用 `std/service` `POST`。需提供 `service_code` 與 `msg_data`（JSON 字串）。驗證方式：傳 `access_token`，或傳 `msg_digest`，或兩者皆不傳而改用 `check_word` / `SF_SECRET` 自動計算 `msgDigest`（演算法請見下方說明）。
+### Cursor
 
-回傳順豐 JSON、`_summary`，以及 `_request`（服務代碼、requestID、時間戳、驗證模式）。
+`~/.cursor/mcp.json`：
 
-### `sf_create_order`
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uvx",
+      "args": ["mcp-sf-express"],
+      "env": {
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word"
+      }
+    }
+  }
+}
+```
 
-包一層 `sf_call_std_service`，`msg_data` 可為 JSON 物件或字串。預設 `service_code`：**`FOP_RECE_TL_CREATE_ORDER`**（來自專案擷取之公開文件線索）。若您的合約為其他代碼（例如國內件 **`EXP_RECE_CREATE_ORDER`**），請自行覆寫。
+### 環境變數
 
-### `sf_query_order`
+| 變數 | 效果 |
+|---|---|
+| `SF_ENV` | 目標環境：`sandbox`（預設）或 `prod`。 |
+| `SF_PARTNER_ID` | SF 顧客編號；同時作為 OAuth `partnerID` 與 `std/service` 預設 `partnerID`。 |
+| `SF_SECRET` | SF check word / OAuth `secret`；若自動計算 `msgDigest`，也會拿它當預設輸入。 |
+| `SF_HTTP_TIMEOUT_SECONDS` | HTTP 逾時秒數，預設 `30`。 |
+| `SF_OAUTH_URL` | 自訂 OAuth token endpoint。 |
+| `SF_STD_SERVICE_URL` | 自訂 `std/service` gateway endpoint。 |
 
-訂單結果／狀態查詢包裝。預設 `service_code`：**`EXP_RECE_SEARCH_ORDER_RESP`**（公開 API 目錄中的訂單結果查詢）。`msgData` 欄位依合約與介面而定，請以順豐文件為準。
+MCP server 是由 client（Claude Desktop、Claude Code、Cursor）啟動的，不是從你的 shell 啟動——所以在 `~/.zshrc`、`~/.bashrc` 裡 export 變數**不會**傳到 server。必須在 client 設定檔的 `env` 區塊設：
 
-### 服務代碼與簽名注意
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uvx",
+      "args": ["mcp-sf-express"],
+      "env": {
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word"
+      }
+    }
+  }
+}
+```
 
-預設服務代碼係依公開文件整理，**實際以簽約與產品線為準**。
+依你用的 client 把上面的 `env` 加到對應設定檔（`claude_desktop_config.json`、`.mcp.json` 或 `~/.cursor/mcp.json`）。改完後重啟 client 才會生效。
 
-自動 `msgDigest` 採**社群常見**流程（將 `msgData+timestamp+checkWord` 做 URL 編碼後 MD5 再 Base64）。官方文件若規定不同前處理，請使用 `digest_url_encode_first=false` 或直接傳入 `msg_digest` 做除錯。
+## 工具使用範例
 
-本版本**不以**沙箱業務 API 成功回應作為發布條件；請搭配順豐文件以回應內容做整合除錯。
+> **You：** 幫我確認 SF sandbox 帳密能不能拿到 token。
+
+**AI call：** `sf-express - sf_request_access_token (MCP)(partner_id: "your_partner_id", secret: "your_check_word", grant_type: "password")`
+
+```json
+{
+  "apiResultCode": "A1000",
+  "accessToken": "eyJ...",
+  "expiresIn": 3600,
+  "_summary": {
+    "success": true,
+    "api_result_code": "A1000"
+  }
+}
+```
+
+**Result：** OAuth 申請成功並拿到 access token。若帳密不正確，SF 通常仍會回傳結構化 JSON（例如 `A1011`），這對整合除錯很有用。
+
+> **You：** 直接用 OAuth token 呼叫一個 SF `std/service` API。
+
+**AI call：** `sf-express - sf_call_std_service (MCP)(service_code: "EXP_RECE_CREATE_ORDER", msg_data: "{\"orderId\":\"ORDER-1001\"}", access_token: "eyJ...", partner_id: "your_partner_id")`
+
+```json
+{
+  "apiResultCode": "A1000",
+  "_summary": {
+    "success": true,
+    "api_result_code": "A1000"
+  },
+  "_request": {
+    "service_code": "EXP_RECE_CREATE_ORDER",
+    "request_id": "202605041234560001",
+    "timestamp": "1714824000000",
+    "auth_mode": "accessToken",
+    "digest_url_encode_first": true
+  }
+}
+```
+
+**Result：** 通用 gateway 呼叫成功。當你已經知道合約中的 `serviceCode` 與 `msgData` 結構時，這個 tool 最直接。
+
+> **You：** 不走 OAuth，改用 digest auth 建一筆訂單。
+
+**AI call：** `sf-express - sf_create_order (MCP)(msg_data: {"orderId": "ORDER-1001"}, check_word: "your_check_word", partner_id: "your_partner_id")`
+
+```json
+{
+  "apiResultCode": "A1000",
+  "_summary": {
+    "success": true,
+    "api_result_code": "A1000"
+  },
+  "_request": {
+    "service_code": "FOP_RECE_TL_CREATE_ORDER",
+    "auth_mode": "msgDigest"
+  }
+}
+```
+
+**Result：** 這個 wrapper 會先把物件 payload 轉成 `msgData`，再用預設 create-order `service_code` 呼叫。若你的產品線使用不同代碼，請自行覆寫 `service_code`。
+
+> **You：** 幫我查一筆訂單結果。
+
+**AI call：** `sf-express - sf_query_order (MCP)(msg_data: {"waybillNo": "SF1234567890"}, partner_id: "your_partner_id", check_word: "your_check_word")`
+
+```json
+{
+  "apiResultCode": "A1000",
+  "_summary": {
+    "success": true,
+    "api_result_code": "A1000"
+  },
+  "_request": {
+    "service_code": "EXP_RECE_SEARCH_ORDER_RESP",
+    "auth_mode": "msgDigest"
+  }
+}
+```
+
+**Result：** 查單 wrapper 適合 order-status / order-result 類介面，但 `msgData` 的實際欄位仍要以 SF 文件為準。
+
+## 專案結構
+
+```text
+mcp-sf-express/
+├── app.py                          # FastMCP 單例
+├── mcp_server.py                   # 入口（stdio 傳輸）
+├── config/settings.py              # 環境選擇、URL、timeout
+├── connectors/sf_express_client.py # OAuth 與 std/service HTTP helper
+├── connectors/sf_std_service.py    # requestID / timestamp / digest helper
+├── tools/sf_express_tools.py       # MCP 工具定義
+├── scripts/auth/test_connection.py
+└── tests/
+    ├── test_sf_express_client.py
+    ├── test_sf_std_service.py
+    ├── test_tools.py
+    └── test_all_tools.py
+```
 
 ## 開發
 
 ```bash
+# 安裝依賴
+uv sync
+cp .env.example .env
+
+# 連線檢查（即使用 placeholder 帳密也應得到結構化 JSON）
+uv run --env-file .env python scripts/auth/test_connection.py
+
+# 本地啟動伺服器
+uv run --env-file .env mcp-sf-express
+
+# 單元測試
 uv sync --extra dev
 uv run pytest tests/ -q
+
+# Tool 註冊 smoke test
 uv run python tests/test_all_tools.py
 ```
 
-## Claude / Cursor
-
-請參考 `.mcp.json` 中的 `mcpServers` 範例（`uv run mcp-sf-express`）。
+新增工具請見 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 授權
 
-MIT — 見 [LICENSE](LICENSE)。
+MIT License — 詳見 [LICENSE](LICENSE)。
 
-## Asgard 生態系
+## 順豐整合注意事項與聲明
 
-[Asgard AI Platform](https://github.com/asgard-ai-platform) — 連結 AI 與真實世界 API 的 MCP 伺服器集合。
+本專案對接的是 **順豐開放平台**，其整合方式與資料欄位具有帳號與合約差異——**不是公開匿名 API**。
+
+> **請注意：** `serviceCode`、`msgData` 結構與 `msgDigest` 細節，可能隨產品線或貴司簽約文件而不同。repo 內預設值可作為實用起點，但不是保證。正式上線前，請務必依貴司 SF 官方文件確認欄位、服務代碼與簽名規則。
+
+目前的 live connection check 只驗證 OAuth endpoint 會回傳結構化 JSON，**不代表**所有業務 API 在 sandbox 都一定成功。

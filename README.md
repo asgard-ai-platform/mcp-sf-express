@@ -1,97 +1,301 @@
-# mcp-sf-express
+# MCP SF Express
 
-MCP server for **SF Express Open Platform**: **OAuth2** token requests and **`std/service`** form-encoded business calls (sandbox or production).
+[![PyPI version](https://img.shields.io/pypi/v/mcp-sf-express)](https://pypi.org/project/mcp-sf-express/)
+[![Python](https://img.shields.io/pypi/pyversions/mcp-sf-express)](https://pypi.org/project/mcp-sf-express/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![MCP](https://img.shields.io/badge/MCP-compatible-blue)](https://modelcontextprotocol.io/)
+[![GitHub stars](https://img.shields.io/github/stars/asgard-ai-platform/mcp-sf-express)](https://github.com/asgard-ai-platform/mcp-sf-express/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/asgard-ai-platform/mcp-sf-express)](https://github.com/asgard-ai-platform/mcp-sf-express/issues)
+[![GitHub last commit](https://img.shields.io/github/last-commit/asgard-ai-platform/mcp-sf-express)](https://github.com/asgard-ai-platform/mcp-sf-express/commits/main)
+
+An MCP server for **SF Express Open Platform**, exposing OAuth2 token and `std/service` business gateway calls over [Model Context Protocol (MCP)](https://modelcontextprotocol.io/).
 
 [繁體中文](README.zh-TW.md)
 
 ## Features
 
-- **stdio MCP** — FastMCP / JSON-RPC over stdio
-- **OAuth2** — `POST` to SF token URL with `partnerID`, `secret`, `grantType=password`
-- **std/service** — generic gateway caller plus create-order and query-order wrappers
-- **Sandbox-first** — default `SF_ENV=sandbox`
-- **Tests** — pytest with mocked HTTP; OAuth connection script hits the live sandbox token endpoint
+- **Four MCP tools** — OAuth2 token request, generic `std/service` call, create-order wrapper, and query-order wrapper
+- **stdio JSON-RPC 2.0** — standard MCP transport protocol
+- **`@mcp.tool()` decorator** — Pydantic-typed tool registration
+- **Sandbox-first** — defaults to `SF_ENV=sandbox`
+- **Two auth modes for `std/service`** — OAuth `accessToken` or signature-based `msgDigest`
+- **Mocked tests plus live connection check** — unit tests stay offline; the connection script hits the real SF OAuth endpoint
+
+## Available Tools
+
+| Tool | Description |
+|---|---|
+| `sf_request_access_token` | Request an OAuth2 access token from SF using `partner_id`, `secret`, and `grant_type=password`. Returns SF JSON plus `_summary`. |
+| `sf_call_std_service` | Generic `std/service` POST. Accepts `service_code`, `msg_data`, and auth parameters (`access_token`, `msg_digest`, or `check_word`). Returns parsed SF JSON plus `_summary` and `_request` metadata. |
+| `sf_create_order` | Wrapper around `sf_call_std_service` for create-order style integrations. Accepts `msg_data` as either a JSON object or JSON string. Defaults to `FOP_RECE_TL_CREATE_ORDER` unless overridden. |
+| `sf_query_order` | Wrapper around `sf_call_std_service` for order-result or order-status queries. Accepts `msg_data` as a JSON object or JSON string. Defaults to `EXP_RECE_SEARCH_ORDER_RESP` unless overridden. |
 
 ## Requirements
 
-- Python 3.10+
-- [uv](https://docs.astral.sh/uv/) recommended
+- Python `3.10+`
+- One of: [`uv`](https://github.com/astral-sh/uv) (recommended) or `pip`
+- SF Express Open Platform credentials for real calls (`SF_PARTNER_ID`, `SF_SECRET`)
 
-## Quick start
+## Installation
+
+### Option 1 — `uvx` (no install, runs on demand)
+
+```bash
+uvx mcp-sf-express
+```
+
+### Option 2 — `pip` / `uv pip`
+
+```bash
+pip install mcp-sf-express
+# or
+uv pip install mcp-sf-express
+```
+
+After install, the `mcp-sf-express` console script is available.
+
+### Option 3 — From source
 
 ```bash
 git clone https://github.com/asgard-ai-platform/mcp-sf-express.git
 cd mcp-sf-express
 uv sync
 cp .env.example .env
-# Edit .env: SF_PARTNER_ID, SF_SECRET
-
-# Verify sandbox OAuth (structured JSON even on auth errors)
-uv run python scripts/auth/test_connection.py
-
-# Run server
-uv run --env-file .env python mcp_server.py
+uv run --env-file .env mcp-sf-express
 ```
 
-## Environment variables
+## Usage
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `SF_PARTNER_ID` | For real calls | Customer code (`partnerID`) |
-| `SF_SECRET` | For OAuth / digest | Check word (`secret`) |
-| `SF_ENV` | No | `sandbox` (default) or `prod` |
-| `SF_HTTP_TIMEOUT_SECONDS` | No | HTTP timeout (default `30`) |
-| `SF_OAUTH_URL` | No | Override token URL |
-| `SF_STD_SERVICE_URL` | No | Override std/service URL |
+The server speaks MCP over stdio. Add it to your client of choice:
 
-Never commit secrets; use `.env` locally and CI secrets in automation.
+### Claude Desktop
 
-## MCP tools
+`~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
+or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
 
-### `sf_request_access_token`
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uvx",
+      "args": ["mcp-sf-express"],
+      "env": {
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word",
+        "SF_HTTP_TIMEOUT_SECONDS": "30"
+      }
+    }
+  }
+}
+```
 
-Requests an OAuth2 access token. Parameters default from `SF_PARTNER_ID` / `SF_SECRET` / `SF_ENV` when omitted.
+### Claude Code
 
-Returns SF JSON plus `_summary`.
+Add to your project's `.mcp.json`:
 
-### `sf_call_std_service`
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uv",
+      "args": ["run", "mcp-sf-express"],
+      "cwd": "${PWD}",
+      "env": {
+        "PYTHONPATH": "${PWD}",
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word",
+        "SF_HTTP_TIMEOUT_SECONDS": "30"
+      }
+    }
+  }
+}
+```
 
-Generic `std/service` POST. Supply `service_code` and `msg_data` (JSON string). Authentication: `access_token`, or `msg_digest`, or omit both and use `check_word` / `SF_SECRET` to compute `msgDigest` (see caveats below).
+### Cursor
 
-Returns SF JSON, `_summary`, and `_request` (service code, request id, timestamp, auth mode).
+`~/.cursor/mcp.json`:
 
-### `sf_create_order`
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uvx",
+      "args": ["mcp-sf-express"],
+      "env": {
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word"
+      }
+    }
+  }
+}
+```
 
-Wrapper around `sf_call_std_service` with payload handling (`msg_data` as JSON object or string). Default `service_code`: **`FOP_RECE_TL_CREATE_ORDER`** (from captured public doc id in repo notes). Override if your contract uses another code (e.g. domestic **`EXP_RECE_CREATE_ORDER`**).
+### Environment Variables
 
-### `sf_query_order`
+| Variable | Effect |
+|---|---|
+| `SF_ENV` | Target environment: `sandbox` (default) or `prod`. |
+| `SF_PARTNER_ID` | SF customer code used as OAuth `partnerID` and default `std/service` `partnerID`. |
+| `SF_SECRET` | SF check word / OAuth `secret`; also used as the default digest input when computing `msgDigest`. |
+| `SF_HTTP_TIMEOUT_SECONDS` | HTTP timeout in seconds for requests. Defaults to `30`. |
+| `SF_OAUTH_URL` | Optional override for the OAuth token endpoint. |
+| `SF_STD_SERVICE_URL` | Optional override for the `std/service` gateway endpoint. |
 
-Wrapper for order-result style queries. Default `service_code`: **`EXP_RECE_SEARCH_ORDER_RESP`** (顺丰订单结果查询 per public API catalog). Override if your integration uses a different interface. `msgData` shape is contract-specific.
+MCP servers are launched by the MCP client (Claude Desktop, Claude Code, Cursor), not by your shell — exporting a variable in `~/.zshrc` or `~/.bashrc` **will not** reach the server. Set variables in the client config's `env` block:
 
-### Service codes and digest caveat
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uvx",
+      "args": ["mcp-sf-express"],
+      "env": {
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word"
+      }
+    }
+  }
+}
+```
 
-Default service codes are chosen from public SF documentation snapshots; **your signed contract and product line may differ**. Always confirm `serviceCode` and `msgData` with SF.
+Apply this to whichever client config you use (`claude_desktop_config.json`, `.mcp.json`, or `~/.cursor/mcp.json`). Restart the client after editing.
 
-Automatic `msgDigest` uses a **community-documented** flow (URL-encode `msgData+timestamp+checkWord`, MD5, Base64). Official PDFs may specify a different pre-hash step—use `digest_url_encode_first=false` or pass an explicit `msg_digest` when debugging.
+## Example Tool Usage
 
-This release **does not** assert successful sandbox business API outcomes; use responses for integration debugging alongside SF’s docs.
+> **You:** Check whether my SF sandbox credentials work.
+
+**AI call:** `sf-express - sf_request_access_token (MCP)(partner_id: "your_partner_id", secret: "your_check_word", grant_type: "password")`
+
+```json
+{
+  "apiResultCode": "A1000",
+  "accessToken": "eyJ...",
+  "expiresIn": 3600,
+  "_summary": {
+    "success": true,
+    "api_result_code": "A1000"
+  }
+}
+```
+
+**Result:** The OAuth request succeeded and returned an access token. If the credentials are wrong, SF still usually returns structured JSON such as `A1011`, which is useful for debugging.
+
+> **You:** Call an SF `std/service` API directly with an OAuth token.
+
+**AI call:** `sf-express - sf_call_std_service (MCP)(service_code: "EXP_RECE_CREATE_ORDER", msg_data: "{\"orderId\":\"ORDER-1001\"}", access_token: "eyJ...", partner_id: "your_partner_id")`
+
+```json
+{
+  "apiResultCode": "A1000",
+  "_summary": {
+    "success": true,
+    "api_result_code": "A1000"
+  },
+  "_request": {
+    "service_code": "EXP_RECE_CREATE_ORDER",
+    "request_id": "202605041234560001",
+    "timestamp": "1714824000000",
+    "auth_mode": "accessToken",
+    "digest_url_encode_first": true
+  }
+}
+```
+
+**Result:** The generic gateway call completed. Use this tool when you already know the exact `serviceCode` and `msgData` shape from your SF contract.
+
+> **You:** Create an order using digest auth instead of OAuth.
+
+**AI call:** `sf-express - sf_create_order (MCP)(msg_data: {"orderId": "ORDER-1001"}, check_word: "your_check_word", partner_id: "your_partner_id")`
+
+```json
+{
+  "apiResultCode": "A1000",
+  "_summary": {
+    "success": true,
+    "api_result_code": "A1000"
+  },
+  "_request": {
+    "service_code": "FOP_RECE_TL_CREATE_ORDER",
+    "auth_mode": "msgDigest"
+  }
+}
+```
+
+**Result:** The wrapper converted the object payload into `msgData` and used the default create-order `service_code`. Override the `service_code` if your SF product line uses a different one.
+
+> **You:** Query an order result.
+
+**AI call:** `sf-express - sf_query_order (MCP)(msg_data: {"waybillNo": "SF1234567890"}, partner_id: "your_partner_id", check_word: "your_check_word")`
+
+```json
+{
+  "apiResultCode": "A1000",
+  "_summary": {
+    "success": true,
+    "api_result_code": "A1000"
+  },
+  "_request": {
+    "service_code": "EXP_RECE_SEARCH_ORDER_RESP",
+    "auth_mode": "msgDigest"
+  }
+}
+```
+
+**Result:** The query wrapper is convenient for order-status or order-result APIs, but the exact `msgData` fields still depend on your SF documentation.
+
+## Project Structure
+
+```text
+mcp-sf-express/
+├── app.py                         # FastMCP singleton
+├── mcp_server.py                  # Entry point (stdio transport)
+├── config/settings.py             # Environment selection, URLs, timeouts
+├── connectors/sf_express_client.py# OAuth and std/service HTTP helpers
+├── connectors/sf_std_service.py   # requestID/timestamp/digest helpers
+├── tools/sf_express_tools.py      # MCP tool definitions
+├── scripts/auth/test_connection.py
+└── tests/
+    ├── test_sf_express_client.py
+    ├── test_sf_std_service.py
+    ├── test_tools.py
+    └── test_all_tools.py
+```
 
 ## Development
 
 ```bash
+# Setup
+uv sync
+cp .env.example .env
+
+# Connection check (structured JSON even with placeholder credentials)
+uv run --env-file .env python scripts/auth/test_connection.py
+
+# Run server locally
+uv run --env-file .env mcp-sf-express
+
+# Unit tests
 uv sync --extra dev
 uv run pytest tests/ -q
+
+# Tool registration smoke test
 uv run python tests/test_all_tools.py
 ```
 
-## Claude / Cursor
-
-See `.mcp.json` for a sample `mcpServers` entry using `uv run mcp-sf-express`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for adding new tools.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT License — see [LICENSE](LICENSE) for details.
 
-## Asgard ecosystem
+## SF Integration Notes & Disclaimer
 
-[Asgard AI Platform](https://github.com/asgard-ai-platform) — MCP servers connecting AI to real-world APIs.
+This project targets the **SF Express Open Platform**, which is account-specific and contract-specific — **it is not a public, anonymous API**.
+
+> **Please note:** `serviceCode`, `msgData` shape, and `msgDigest` behavior may vary by product line or by the integration PDF attached to your SF account. The defaults in this repo are practical starting points, not guarantees. Always confirm field definitions, service codes, and signing rules against SF's official documents for your tenant before going live.
+
+The live connection check only verifies that the OAuth endpoint returns structured JSON. It does **not** guarantee that every business API will succeed in the sandbox.
