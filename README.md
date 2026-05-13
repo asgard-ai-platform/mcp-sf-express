@@ -12,6 +12,10 @@ An MCP server for **SF Express Open Platform**, exposing OAuth2 token and `std/s
 
 [繁體中文](README.zh-TW.md)
 
+## Status
+
+- **Vendor test credentials pending** — this MCP is still waiting for vendor-issued test credentials and has not yet been fully tested end-to-end.
+
 ## Features
 
 - **Four MCP tools** — OAuth2 token request, generic `std/service` call, create-order wrapper, and query-order wrapper
