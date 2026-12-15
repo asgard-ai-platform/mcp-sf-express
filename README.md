@@ -29,8 +29,6 @@ An MCP server for **SF Express Open Platform**, exposing OAuth2 token and `std/s
 
 ### Install
 
-This package is not yet published on PyPI, so the commands below install directly from GitHub.
-
 **Requirements**
 
 - Python `3.10+`
@@ -40,15 +38,15 @@ This package is not yet published on PyPI, so the commands below install directl
 #### Option 1 — `uvx` (no install, runs on demand)
 
 ```bash
-uvx --from git+https://github.com/asgard-ai-platform/mcp-sf-express.git mcp-sf-express
+uvx mcp-sf-express
 ```
 
 #### Option 2 — `pip` / `uv pip`
 
 ```bash
-pip install git+https://github.com/asgard-ai-platform/mcp-sf-express.git
+pip install mcp-sf-express
 # or
-uv pip install git+https://github.com/asgard-ai-platform/mcp-sf-express.git
+uv pip install mcp-sf-express
 ```
 
 After install, the `mcp-sf-express` console script is available.
@@ -98,7 +96,7 @@ or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
   "mcpServers": {
     "sf-express": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-sf-express.git", "mcp-sf-express"],
+      "args": ["mcp-sf-express"],
       "env": {
         "SF_ENV": "sandbox",
         "SF_PARTNER_ID": "your_partner_id",
@@ -119,7 +117,7 @@ or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
   "mcpServers": {
     "sf-express": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-sf-express.git", "mcp-sf-express"],
+      "args": ["mcp-sf-express"],
       "env": {
         "SF_ENV": "sandbox",
         "SF_PARTNER_ID": "your_partner_id",
@@ -148,7 +146,7 @@ MCP servers are launched by the MCP client (Claude Desktop, Claude Code, Cursor)
   "mcpServers": {
     "sf-express": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-sf-express.git", "mcp-sf-express"],
+      "args": ["mcp-sf-express"],
       "env": {
         "SF_ENV": "sandbox",
         "SF_PARTNER_ID": "your_partner_id",
