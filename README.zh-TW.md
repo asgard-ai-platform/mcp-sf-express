@@ -25,40 +25,35 @@
 - **兩種 `std/service` 驗證模式** — OAuth `accessToken` 或簽名式 `msgDigest`
 - **離線單元測試 + 即時連線檢查** — 單元測試不打外網；連線腳本會呼叫真實 SF OAuth 端點
 
-## 可用工具
+## 快速開始
 
-| 工具 | 說明 |
-|---|---|
-| `sf_request_access_token` | 以 `partner_id`、`secret`、`grant_type=password` 向 SF 申請 OAuth2 access token。回傳 SF JSON 與 `_summary`。 |
-| `sf_call_std_service` | 通用 `std/service` POST。接受 `service_code`、`msg_data` 與驗證參數（`access_token`、`msg_digest` 或 `check_word`）。回傳解析後的 SF JSON、`_summary` 與 `_request` 中繼資料。 |
-| `sf_create_order` | `sf_call_std_service` 的建單包裝工具。`msg_data` 可傳 JSON 物件或 JSON 字串。預設 `service_code` 為 `FOP_RECE_TL_CREATE_ORDER`，可自行覆寫。 |
-| `sf_query_order` | `sf_call_std_service` 的查單包裝工具。`msg_data` 可傳 JSON 物件或 JSON 字串。預設 `service_code` 為 `EXP_RECE_SEARCH_ORDER_RESP`，可自行覆寫。 |
+### 安裝
 
-## 環境需求
+本套件尚未發布到 PyPI，以下指令皆直接由 GitHub 安裝。
+
+**環境需求**
 
 - Python `3.10+`
-- [`uv`](https://github.com/astral-sh/uv)（建議）或 `pip`
-- 實際呼叫時需要 SF Open Platform 帳密（`SF_PARTNER_ID`、`SF_SECRET`）
+- [`uv`](https://github.com/astral-sh/uv)（建議）或 `pip` 擇一
+- 實際呼叫所需的順豐開放平台憑證（`SF_PARTNER_ID`、`SF_SECRET`）
 
-## 安裝
-
-### 方式 1 — `uvx`（不安裝，按需執行）
+#### 方式 1 — `uvx`（不安裝，按需執行）
 
 ```bash
-uvx mcp-sf-express
+uvx --from git+https://github.com/asgard-ai-platform/mcp-sf-express.git mcp-sf-express
 ```
 
-### 方式 2 — `pip` / `uv pip`
+#### 方式 2 — `pip` / `uv pip`
 
 ```bash
-pip install mcp-sf-express
-# 或
-uv pip install mcp-sf-express
+pip install git+https://github.com/asgard-ai-platform/mcp-sf-express.git
+# or
+uv pip install git+https://github.com/asgard-ai-platform/mcp-sf-express.git
 ```
 
-安裝後可直接使用 `mcp-sf-express` 指令。
+安裝後即可使用 `mcp-sf-express` 指令。
 
-### 方式 3 — 由原始碼安裝
+#### 方式 3 — 由原始碼安裝
 
 ```bash
 git clone https://github.com/asgard-ai-platform/mcp-sf-express.git
@@ -68,35 +63,11 @@ cp .env.example .env
 uv run --env-file .env mcp-sf-express
 ```
 
-## 使用方式
+伺服器透過 stdio 走 MCP 協定，請依你使用的 client 加入設定：
 
-伺服器透過 stdio 走 MCP 協定，依你的 client 加入設定：
+### 搭配 Claude Code 使用
 
-### Claude Desktop
-
-`~/Library/Application Support/Claude/claude_desktop_config.json`（macOS）
-或 `%APPDATA%\Claude\claude_desktop_config.json`（Windows）：
-
-```json
-{
-  "mcpServers": {
-    "sf-express": {
-      "command": "uvx",
-      "args": ["mcp-sf-express"],
-      "env": {
-        "SF_ENV": "sandbox",
-        "SF_PARTNER_ID": "your_partner_id",
-        "SF_SECRET": "your_check_word",
-        "SF_HTTP_TIMEOUT_SECONDS": "30"
-      }
-    }
-  }
-}
-```
-
-### Claude Code
-
-加入專案 `.mcp.json`：
+加入專案的 `.mcp.json`：
 
 ```json
 {
@@ -117,7 +88,29 @@ uv run --env-file .env mcp-sf-express
 }
 ```
 
-### Cursor
+### 搭配 Claude Desktop 使用
+
+`~/Library/Application Support/Claude/claude_desktop_config.json`（macOS）
+或 `%APPDATA%\Claude\claude_desktop_config.json`（Windows）：
+
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-sf-express.git", "mcp-sf-express"],
+      "env": {
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word",
+        "SF_HTTP_TIMEOUT_SECONDS": "30"
+      }
+    }
+  }
+}
+```
+
+### 搭配 Cursor 使用
 
 `~/.cursor/mcp.json`：
 
@@ -126,7 +119,7 @@ uv run --env-file .env mcp-sf-express
   "mcpServers": {
     "sf-express": {
       "command": "uvx",
-      "args": ["mcp-sf-express"],
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-sf-express.git", "mcp-sf-express"],
       "env": {
         "SF_ENV": "sandbox",
         "SF_PARTNER_ID": "your_partner_id",
@@ -142,20 +135,20 @@ uv run --env-file .env mcp-sf-express
 | 變數 | 效果 |
 |---|---|
 | `SF_ENV` | 目標環境：`sandbox`（預設）或 `prod`。 |
-| `SF_PARTNER_ID` | SF 顧客編號；同時作為 OAuth `partnerID` 與 `std/service` 預設 `partnerID`。 |
-| `SF_SECRET` | SF check word / OAuth `secret`；若自動計算 `msgDigest`，也會拿它當預設輸入。 |
-| `SF_HTTP_TIMEOUT_SECONDS` | HTTP 逾時秒數，預設 `30`。 |
-| `SF_OAUTH_URL` | 自訂 OAuth token endpoint。 |
-| `SF_STD_SERVICE_URL` | 自訂 `std/service` gateway endpoint。 |
+| `SF_PARTNER_ID` | 順豐客戶編碼，作為 OAuth 的 `partnerID`，也是 `std/service` 預設的 `partnerID`。 |
+| `SF_SECRET` | 順豐校驗碼 / OAuth `secret`；計算 `msgDigest` 時也作為預設的摘要輸入。 |
+| `SF_HTTP_TIMEOUT_SECONDS` | 請求的 HTTP 逾時秒數，預設為 `30`。 |
+| `SF_OAUTH_URL` | 選填，覆寫 OAuth token 端點。 |
+| `SF_STD_SERVICE_URL` | 選填，覆寫 `std/service` 閘道端點。 |
 
-MCP server 是由 client（Claude Desktop、Claude Code、Cursor）啟動的，不是從你的 shell 啟動——所以在 `~/.zshrc`、`~/.bashrc` 裡 export 變數**不會**傳到 server。必須在 client 設定檔的 `env` 區塊設：
+MCP 伺服器是由 MCP client（Claude Desktop、Claude Code、Cursor）啟動，而不是由你的 shell 啟動；在 `~/.zshrc` 或 `~/.bashrc` 中 export 的變數**不會**傳給伺服器。請把變數放進 client 設定的 `env` 區塊：
 
 ```json
 {
   "mcpServers": {
     "sf-express": {
       "command": "uvx",
-      "args": ["mcp-sf-express"],
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-sf-express.git", "mcp-sf-express"],
       "env": {
         "SF_ENV": "sandbox",
         "SF_PARTNER_ID": "your_partner_id",
@@ -166,7 +159,16 @@ MCP server 是由 client（Claude Desktop、Claude Code、Cursor）啟動的，�
 }
 ```
 
-依你用的 client 把上面的 `env` 加到對應設定檔（`claude_desktop_config.json`、`.mcp.json` 或 `~/.cursor/mcp.json`）。改完後重啟 client 才會生效。
+請套用到你使用的 client 設定檔（`claude_desktop_config.json`、`.mcp.json` 或 `~/.cursor/mcp.json`），修改後重新啟動 client。
+
+## 工具（4）
+
+| 工具 | 說明 |
+|---|---|
+| `sf_request_access_token` | 以 `partner_id`、`secret` 與 `grant_type=password` 向順豐申請 OAuth2 access token。回傳順豐的 JSON 與 `_summary`。 |
+| `sf_call_std_service` | 通用的 `std/service` POST。可傳入 `service_code`、`msg_data` 與驗證參數（`access_token`、`msg_digest` 或 `check_word`）。回傳解析後的順豐 JSON，以及 `_summary` 與 `_request` 中繼資料。 |
+| `sf_create_order` | 包裝 `sf_call_std_service`，用於下單類的串接。`msg_data` 可為 JSON 物件或 JSON 字串。除非另行指定，預設使用 `FOP_RECE_TL_CREATE_ORDER`。 |
+| `sf_query_order` | 包裝 `sf_call_std_service`，用於查詢訂單結果或訂單狀態。`msg_data` 可為 JSON 物件或 JSON 字串。除非另行指定，預設使用 `EXP_RECE_SEARCH_ORDER_RESP`。 |
 
 ## 工具使用範例
 
