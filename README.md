@@ -3,20 +3,16 @@
 [![PyPI version](https://img.shields.io/pypi/v/mcp-sf-express)](https://pypi.org/project/mcp-sf-express/)
 [![Python](https://img.shields.io/pypi/pyversions/mcp-sf-express)](https://pypi.org/project/mcp-sf-express/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![MCP](https://img.shields.io/badge/MCP-compatible-blue)](https://modelcontextprotocol.io/)
 [![GitHub stars](https://img.shields.io/github/stars/asgard-ai-platform/mcp-sf-express)](https://github.com/asgard-ai-platform/mcp-sf-express/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/asgard-ai-platform/mcp-sf-express)](https://github.com/asgard-ai-platform/mcp-sf-express/issues)
 [![GitHub last commit](https://img.shields.io/github/last-commit/asgard-ai-platform/mcp-sf-express)](https://github.com/asgard-ai-platform/mcp-sf-express/commits/main)
-
-An MCP server for **SF Express Open Platform**, exposing OAuth2 token and `std/service` business gateway calls over [Model Context Protocol (MCP)](https://modelcontextprotocol.io/).
+[![MCP](https://img.shields.io/badge/MCP-compatible-blue)](https://modelcontextprotocol.io/)
 
 [繁體中文](README.zh-TW.md)
 
-## Status
+An MCP server for **SF Express Open Platform**, exposing OAuth2 token and `std/service` business gateway calls over [Model Context Protocol (MCP)](https://modelcontextprotocol.io/).
 
-- **Vendor test credentials pending** — this MCP is still waiting for vendor-issued test credentials and has not yet been fully tested end-to-end.
-
-## Features
+## What This Does
 
 - **Four MCP tools** — OAuth2 token request, generic `std/service` call, create-order wrapper, and query-order wrapper
 - **stdio JSON-RPC 2.0** — standard MCP transport protocol
@@ -25,40 +21,39 @@ An MCP server for **SF Express Open Platform**, exposing OAuth2 token and `std/s
 - **Two auth modes for `std/service`** — OAuth `accessToken` or signature-based `msgDigest`
 - **Mocked tests plus live connection check** — unit tests stay offline; the connection script hits the real SF OAuth endpoint
 
-## Available Tools
+## Status
 
-| Tool | Description |
-|---|---|
-| `sf_request_access_token` | Request an OAuth2 access token from SF using `partner_id`, `secret`, and `grant_type=password`. Returns SF JSON plus `_summary`. |
-| `sf_call_std_service` | Generic `std/service` POST. Accepts `service_code`, `msg_data`, and auth parameters (`access_token`, `msg_digest`, or `check_word`). Returns parsed SF JSON plus `_summary` and `_request` metadata. |
-| `sf_create_order` | Wrapper around `sf_call_std_service` for create-order style integrations. Accepts `msg_data` as either a JSON object or JSON string. Defaults to `FOP_RECE_TL_CREATE_ORDER` unless overridden. |
-| `sf_query_order` | Wrapper around `sf_call_std_service` for order-result or order-status queries. Accepts `msg_data` as a JSON object or JSON string. Defaults to `EXP_RECE_SEARCH_ORDER_RESP` unless overridden. |
+- **Vendor test credentials pending** — this MCP is still waiting for vendor-issued test credentials and has not yet been fully tested end-to-end.
 
-## Requirements
+## Quick Start
+
+### Install
+
+This package is not yet published on PyPI, so the commands below install directly from GitHub.
+
+**Requirements**
 
 - Python `3.10+`
 - One of: [`uv`](https://github.com/astral-sh/uv) (recommended) or `pip`
 - SF Express Open Platform credentials for real calls (`SF_PARTNER_ID`, `SF_SECRET`)
 
-## Installation
-
-### Option 1 — `uvx` (no install, runs on demand)
+#### Option 1 — `uvx` (no install, runs on demand)
 
 ```bash
-uvx mcp-sf-express
+uvx --from git+https://github.com/asgard-ai-platform/mcp-sf-express.git mcp-sf-express
 ```
 
-### Option 2 — `pip` / `uv pip`
+#### Option 2 — `pip` / `uv pip`
 
 ```bash
-pip install mcp-sf-express
+pip install git+https://github.com/asgard-ai-platform/mcp-sf-express.git
 # or
-uv pip install mcp-sf-express
+uv pip install git+https://github.com/asgard-ai-platform/mcp-sf-express.git
 ```
 
 After install, the `mcp-sf-express` console script is available.
 
-### Option 3 — From source
+#### Option 3 — From source
 
 ```bash
 git clone https://github.com/asgard-ai-platform/mcp-sf-express.git
@@ -68,33 +63,9 @@ cp .env.example .env
 uv run --env-file .env mcp-sf-express
 ```
 
-## Usage
-
 The server speaks MCP over stdio. Add it to your client of choice:
 
-### Claude Desktop
-
-`~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
-or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
-
-```json
-{
-  "mcpServers": {
-    "sf-express": {
-      "command": "uvx",
-      "args": ["mcp-sf-express"],
-      "env": {
-        "SF_ENV": "sandbox",
-        "SF_PARTNER_ID": "your_partner_id",
-        "SF_SECRET": "your_check_word",
-        "SF_HTTP_TIMEOUT_SECONDS": "30"
-      }
-    }
-  }
-}
-```
-
-### Claude Code
+### Use with Claude Code
 
 Add to your project's `.mcp.json`:
 
@@ -117,7 +88,29 @@ Add to your project's `.mcp.json`:
 }
 ```
 
-### Cursor
+### Use with Claude Desktop
+
+`~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
+or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
+
+```json
+{
+  "mcpServers": {
+    "sf-express": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-sf-express.git", "mcp-sf-express"],
+      "env": {
+        "SF_ENV": "sandbox",
+        "SF_PARTNER_ID": "your_partner_id",
+        "SF_SECRET": "your_check_word",
+        "SF_HTTP_TIMEOUT_SECONDS": "30"
+      }
+    }
+  }
+}
+```
+
+### Use with Cursor
 
 `~/.cursor/mcp.json`:
 
@@ -126,7 +119,7 @@ Add to your project's `.mcp.json`:
   "mcpServers": {
     "sf-express": {
       "command": "uvx",
-      "args": ["mcp-sf-express"],
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-sf-express.git", "mcp-sf-express"],
       "env": {
         "SF_ENV": "sandbox",
         "SF_PARTNER_ID": "your_partner_id",
@@ -155,7 +148,7 @@ MCP servers are launched by the MCP client (Claude Desktop, Claude Code, Cursor)
   "mcpServers": {
     "sf-express": {
       "command": "uvx",
-      "args": ["mcp-sf-express"],
+      "args": ["--from", "git+https://github.com/asgard-ai-platform/mcp-sf-express.git", "mcp-sf-express"],
       "env": {
         "SF_ENV": "sandbox",
         "SF_PARTNER_ID": "your_partner_id",
@@ -167,6 +160,15 @@ MCP servers are launched by the MCP client (Claude Desktop, Claude Code, Cursor)
 ```
 
 Apply this to whichever client config you use (`claude_desktop_config.json`, `.mcp.json`, or `~/.cursor/mcp.json`). Restart the client after editing.
+
+## Tools (4)
+
+| Tool | Description |
+|---|---|
+| `sf_request_access_token` | Request an OAuth2 access token from SF using `partner_id`, `secret`, and `grant_type=password`. Returns SF JSON plus `_summary`. |
+| `sf_call_std_service` | Generic `std/service` POST. Accepts `service_code`, `msg_data`, and auth parameters (`access_token`, `msg_digest`, or `check_word`). Returns parsed SF JSON plus `_summary` and `_request` metadata. |
+| `sf_create_order` | Wrapper around `sf_call_std_service` for create-order style integrations. Accepts `msg_data` as either a JSON object or JSON string. Defaults to `FOP_RECE_TL_CREATE_ORDER` unless overridden. |
+| `sf_query_order` | Wrapper around `sf_call_std_service` for order-result or order-status queries. Accepts `msg_data` as a JSON object or JSON string. Defaults to `EXP_RECE_SEARCH_ORDER_RESP` unless overridden. |
 
 ## Example Tool Usage
 
